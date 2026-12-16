@@ -89,6 +89,7 @@ function normalizeDefects(defects) {
 function cleanRecord(record = {}) {
   return {
     id: record.id || createId(),
+    cabinet: record.cabinet || null,
     cliente: safeText(record.cliente),
     edificio: safeText(record.edificio ?? record.edificioCodigo),
     cantidad: safeText(record.cantidad),
@@ -112,6 +113,7 @@ function normalizeKeyPart(value) {
 
 function recordKey(record) {
   return [
+    normalizeKeyPart(record.cliente),
     normalizeKeyPart(record.modelo),
     normalizeKeyPart(record.cantidad),
     normalizeKeyPart(record.edificio),
@@ -183,6 +185,9 @@ function currentRecords() {
 
 function selectEquipmentType(type) {
   currentEquipmentType = type;
+  for (const id of ["filterEdificio","filterNumero","filterSerie","importStatus"]) $(id).value = "";
+  $("importStatus").textContent = "";
+  $("seenFilter").value = "all";
   const label = currentEquipmentLabel();
   $("currentTypeTitle").textContent = label;
   $("currentTypeSubtitle").textContent = `Listado, fotos, importación y correctivos de ${label.toLowerCase()}.`;
@@ -242,16 +247,16 @@ function importedDefects(rowValues, headerMap) {
 function rowToImportedRecord(rowValues, index, headerMap = {}) {
   return cleanRecord({
     id: `import-${Date.now()}-${index}-${Math.random().toString(16).slice(2)}`,
-    cliente: importedValue(rowValues, headerMap, ["cliente"], 1),
-    edificio: importedValue(rowValues, headerMap, ["edificio"], 2),
-    modelo: importedValue(rowValues, headerMap, ["tipoequipo", "tipo", "modelo"], 3),
-    cantidad: importedValue(rowValues, headerMap, ["numero", "numerosyco", "num"], 4),
-    ubicacion: importedValue(rowValues, headerMap, ["ubicacion"], 5),
-    numeroSerie: importedValue(rowValues, headerMap, ["otro1", "noserie", "numeroserie", "serie"], 6),
-    fechaFabricacion: importedValue(rowValues, headerMap, ["otro2", "fechaanofabricacion", "fechafabricacion", "fabricacion"], 7),
-    fechaProximoRetimbrado: importedValue(rowValues, headerMap, ["otro3", "fecharetimbrado", "retimbrado"], 8),
-    observaciones: importedValue(rowValues, headerMap, ["observaciones", "observacion"], 9),
-    senal: importedValue(rowValues, headerMap, ["senal"], 10),
+    cliente: importedValue(rowValues, headerMap, ["cliente"], 0),
+    edificio: importedValue(rowValues, headerMap, ["edificio"], 0),
+    modelo: importedValue(rowValues, headerMap, ["tipoequipo", "tipo", "modelo"], 0),
+    cantidad: importedValue(rowValues, headerMap, ["numero", "numerosyco", "num"], 0),
+    ubicacion: importedValue(rowValues, headerMap, ["ubicacion"], 0),
+    numeroSerie: importedValue(rowValues, headerMap, ["otro1", "noserie", "numeroserie", "serie"], 0),
+    fechaFabricacion: importedValue(rowValues, headerMap, ["otro2", "fechaanofabricacion", "fechafabricacion", "fabricacion"], 0),
+    fechaProximoRetimbrado: importedValue(rowValues, headerMap, ["otro3", "fecharetimbrado", "retimbrado"], 0),
+    observaciones: importedValue(rowValues, headerMap, ["observaciones", "observacion"], 0),
+    senal: importedValue(rowValues, headerMap, ["senal"], 0),
     defectos: importedDefects(rowValues, headerMap),
     visto: truthyExcelValue(importedValue(rowValues, headerMap, ["visto"], 0)),
     origen: "importado",
@@ -298,7 +303,7 @@ function importedPhotosByRow(workbook, sheet, headerMap) {
   for (const image of sheet.getImages()) {
     const { row, col } = imageTopLeft(image);
     if (row <= 1) continue;
-    const photoIndex = col === foto1Col ? 0 : col === foto2Col ? 1 : -1;
+    const photoIndex = [foto1Col,foto2Col,headerMap.fotoarmario1,headerMap.fotoarmario2].indexOf(col);
     if (photoIndex < 0) continue;
     const dataUrl = workbookImageToDataUrl(workbook, image.imageId);
     if (!dataUrl) continue;
@@ -357,6 +362,9 @@ async function saveRecords() {
 }
 
 function updateStats() {
+  const pending = records.filter(r => r.modelo === "Armario").length;
+  $("unlinked").textContent = currentEquipmentType === "hidrante" && pending
+    ? "Armarios pendientes de vincular: " + pending + ". Disponibles al marcar «Tiene armario»." : "";
   const visibleRecords = currentRecords();
   const total = visibleRecords.length;
   const seen = visibleRecords.filter((record) => record.visto).length;
@@ -417,20 +425,20 @@ function renderTable() {
     return;
   }
   for (const record of rows) {
-    const defects = record.defectos.length ? record.defectos.join(" / ") : "-";
+    const defects = escapeHtml(reportDefectKey(record) || "-");
     const photo1 = record.photos[0] ? `<img class="tablePhoto" src="${record.photos[0]}" alt="Foto 1">` : `<span class="noPhoto">—</span>`;
     const photo2 = record.photos[1] ? `<img class="tablePhoto" src="${record.photos[1]}" alt="Foto 2">` : `<span class="noPhoto">—</span>`;
     const tr = document.createElement("tr");
     tr.innerHTML = `
-      <td>${safeText(record.cliente) || "-"}</td>
-      <td>${safeText(record.edificio) || "-"}</td>
-      <td>${safeText(record.modelo) || "-"}</td>
-      <td><strong>${safeText(record.cantidad) || "-"}</strong></td>
-      <td>${safeText(record.ubicacion) || "-"}</td>
-      <td>${safeText(record.numeroSerie) || "-"}</td>
-      <td>${safeText(record.fechaFabricacion) || "-"}</td>
-      <td>${safeText(record.fechaProximoRetimbrado) || "-"}</td>
-      <td>${safeText(record.observaciones) || "-"}</td>
+      <td>${escapeHtml(record.cliente) || "-"}</td>
+      <td>${escapeHtml(record.edificio) || "-"}</td>
+      <td>${record.cabinet ? "Hidrante con armario" : record.modelo}</td>
+      <td><strong>${escapeHtml(record.cantidad) || "-"}</strong></td>
+      <td>${escapeHtml(record.ubicacion) || "-"}</td>
+      <td>${escapeHtml(record.numeroSerie) || "-"}</td>
+      <td>${escapeHtml(record.fechaFabricacion) || "-"}</td>
+      <td>${escapeHtml(record.fechaProximoRetimbrado) || "-"}</td>
+      <td>${escapeHtml(record.observaciones) + (record.cabinet ? "<br>Armario: " + escapeHtml(record.cabinet.observaciones) : "")}</td>
       <td>${defects}</td>
       <td>${photo1}</td>
       <td>${photo2}</td>
@@ -449,13 +457,13 @@ function reportDefectText(defect) {
 }
 
 function reportDefectKey(record) {
-  return (record.defectos || []).map(reportDefectText).join(" / ");
+  return [...record.defectos, ...(record.cabinet?.defectos || []).map(d => "Armario: " + d)].join(" / ");
 }
 
 function recordsWithCorrectivos() {
   return records
     .filter((record) => !currentEquipmentType || equipmentTypeKey(record) === currentEquipmentType)
-    .filter((record) => Array.isArray(record.defectos) && record.defectos.length)
+    .filter((record) => record.defectos.length || record.cabinet?.defectos.length)
     .map(cleanRecord)
     .sort((a, b) =>
       compareText(a.cliente, b.cliente) ||
@@ -538,7 +546,7 @@ function correctivosWordHtml() {
           <td>${wordCell(record.edificio)}</td>
           <td>${wordCell(record.modelo)}</td>
           <td>${wordCell(record.cantidad)}</td>
-          <td>${wordCell(record.ubicacion)}</td>
+          <td>${wordCell(record.ubicacion)}<br>${wordCell(record.observaciones)}${record.cabinet?.observaciones ? "<br>Armario: " + wordCell(record.cabinet.observaciones) : ""}</td>
         </tr>
       `).join("");
       return `
@@ -558,7 +566,7 @@ function correctivosWordHtml() {
     }).join("");
     return `
       <section class="${clientIndex ? "pageBreak" : ""}">
-        <h1>Listado de incidencias de hidrantes</h1>
+        <h1>Listado de incidencias · ${currentEquipmentLabel()}</h1>
         <p class="client">${escapeHtml(clientName)}</p>
         ${blocks}
       </section>
@@ -569,7 +577,7 @@ function correctivosWordHtml() {
 <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
 <head>
   <meta charset="utf-8">
-  <title>Listado de incidencias de hidrantes</title>
+  <title>Listado de incidencias · ${currentEquipmentLabel()}</title>
   <style>
     @page { size: 8.5in 11in; margin: .55in .55in .55in .55in; }
     body { font-family: Arial, Helvetica, sans-serif; color: #000; font-size: 10.5pt; }
@@ -1092,15 +1100,14 @@ async function downloadChecklist() {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-function renderDefects(selected = []) {
-  const box = $("defectsList");
+function renderDefects(selected = [], box = $("defectsList"), type = currentEquipmentType) {
   box.innerHTML = "";
-  const type = equipmentTypeKey($("modelo")?.value || "Hidrante");
+
   const options = DEFECTS_BY_TYPE[type] || DEFECTS_BY_TYPE.hidrante;
-  for (const option of options) {
+  for (const option of new Set([...options, ...selected])) {
     const label = document.createElement("label");
     label.className = "checkItem";
-    label.innerHTML = `<input type="checkbox" value="${option}"><span>${option}</span>`;
+    label.innerHTML = `<input type="checkbox" value="${escapeHtml(option)}"><span>${escapeHtml(option)}</span>`;
     label.querySelector("input").checked = selected.includes(option);
     box.appendChild(label);
   }
@@ -1118,8 +1125,8 @@ function setPhotoPreview(index, dataUrl) {
 }
 
 function updateLastNumberUsed(currentId = "") {
-  const savedNumber = localStorage.getItem(LAST_NUMBER_KEY);
-  const lastRecord = records.find((record) => record.id !== currentId && safeText(record.cantidad).trim());
+  const savedNumber = localStorage.getItem(LAST_NUMBER_KEY + currentEquipmentType);
+  const lastRecord = currentRecords().find((record) => record.id !== currentId && safeText(record.cantidad).trim());
   const value = safeText(savedNumber).trim() || safeText(lastRecord?.cantidad).trim() || "-";
   $("lastNumberUsed").textContent = value;
 }
@@ -1705,6 +1712,13 @@ function resizePhoto(file) {
   });
 }
 
+function fillCabinet(cabinet) {
+  $("cabinetNotes").value = cabinet?.observaciones || "";
+  renderDefects(cabinet?.defectos || [], $("cabinetChecks"), "armario");
+  setPhotoPreview(2, cabinet?.photos?.[0]);
+  setPhotoPreview(3, cabinet?.photos?.[1]);
+}
+
 function openForm(id = null) {
   const record = id ? records.find((item) => item.id === id) : null;
   $("recordId").value = record?.id || "";
@@ -1719,6 +1733,17 @@ function openForm(id = null) {
   const photos = Array.isArray(record?.photos) ? record.photos : ["", ""];
   setPhotoPreview(0, photos[0]);
   setPhotoPreview(1, photos[1]);
+  $("formTitle").textContent = (record ? "Editar " : "Nuevo registro de ") + currentEquipmentLabel().toLowerCase();
+  $("annex").classList.toggle("hidden", currentEquipmentType !== "hidrante");
+  $("hasCabinet").checked = Boolean(record?.cabinet);
+  $("cabinetFields").classList.toggle("hidden", !record?.cabinet);
+  const links = $("linkCabinet");
+  links.replaceChildren(new Option("Armario nuevo", ""));
+  for (const old of records.filter(r => r.modelo === "Armario")) {
+    links.add(new Option([old.cliente, old.edificio, old.cantidad, old.ubicacion].filter(Boolean).join(" / ") || old.id, old.id));
+  }
+  $("linkLabel").classList.toggle("hidden", !!record?.cabinet || links.length === 1);
+  fillCabinet(record?.cabinet);
   showView("form");
 }
 
@@ -1727,6 +1752,17 @@ function collectForm() {
   for (const key of fields) record[key] = $(key).value.trim();
   record.defectos = Array.from($("defectsList").querySelectorAll("input:checked")).map((input) => input.value);
   record.photos = [currentPhotos[0] || "", currentPhotos[1] || ""];
+  record.modelo = currentEquipmentLabel();
+  if (currentEquipmentType === "hidrante" && $("hasCabinet").checked) {
+    const source = records.find(r => r.id === record.id)?.cabinet ||
+      records.find(r => r.modelo === "Armario" && r.id === $("linkCabinet").value);
+    record.cabinet = {
+      ...source, modelo: "Armario",
+      defectos: Array.from($("cabinetChecks").querySelectorAll("input:checked"), input => input.value),
+      observaciones: $("cabinetNotes").value.trim(),
+      photos: currentPhotos.slice(2, 4)
+    };
+  }
   record.visto = $("visto").checked;
   return cleanRecord(record);
 }
@@ -1736,10 +1772,15 @@ async function saveForm(event) {
   const record = collectForm();
   const isNewRecord = !$("recordId").value;
   const index = records.findIndex((item) => item.id === record.id);
+  if (records[index]?.cabinet && !record.cabinet &&
+      !confirm("¿Quitar el armario con sus defectos, notas y fotos?")) return;
+  const before = records.slice();
   if (index >= 0) records[index] = record;
   else records.unshift(record);
-  if (record.cantidad) localStorage.setItem(LAST_NUMBER_KEY, record.cantidad);
-  await saveRecords();
+  if (record.cabinet?.id) records = records.filter(r => r.id !== record.cabinet.id);
+  try { await saveRecords(); }
+  catch { records = before; updateStats(); return alert("No se pudo guardar. Comprueba el espacio disponible."); }
+  if (record.cantidad) localStorage.setItem(LAST_NUMBER_KEY + currentEquipmentType, record.cantidad);
   if (isNewRecord) openForm();
   else showView("list");
 }
@@ -1754,13 +1795,13 @@ async function deleteCurrent() {
 }
 
 async function clearAllRecords() {
-  if (!records.length) {
+  if (!currentRecords().length) {
     alert("No hay registros para eliminar.");
     return;
   }
-  if (!confirm("¿Seguro que quieres eliminar todos los registros guardados en este dispositivo?")) return;
-  records = [];
-  localStorage.removeItem(LAST_NUMBER_KEY);
+  if (!confirm("¿Eliminar todos los registros de " + currentEquipmentLabel() + " y sus anexos?")) return;
+  records = records.filter(r => equipmentTypeKey(r) !== currentEquipmentType);
+  localStorage.removeItem(LAST_NUMBER_KEY + currentEquipmentType);
   await saveRecords();
   renderTable();
   showView("home");
@@ -1769,6 +1810,10 @@ async function clearAllRecords() {
 
 function mergeImportedIntoExisting(existing, imported) {
   let changed = false;
+  if (imported.cabinet && !existing.cabinet) {
+    existing.cabinet = imported.cabinet;
+    changed = true;
+  }
   for (const key of fields) {
     if (!safeText(existing[key]).trim() && safeText(imported[key]).trim()) {
       existing[key] = imported[key];
@@ -1811,9 +1856,19 @@ async function importExcelFile(file) {
   sheet.eachRow((row, rowNumber) => {
     if (rowNumber === 1) return;
     const record = rowToImportedRecord(row.values, rowNumber, headerMap);
-    if (currentEquipmentType) record.modelo = currentEquipmentLabel();
-    record.photos = photosByRow.get(rowNumber) || ["", ""];
-    const hasData = [record.edificio, record.cantidad, record.ubicacion, record.modelo, record.numeroSerie].some((value) => safeText(value).trim());
+    const type = importedValue(row.values, headerMap, ["tipo","tipoequipo"], 0);
+    record.modelo = type ? normalizeEquipmentType(type) : currentEquipmentLabel();
+    const images = photosByRow.get(rowNumber) || ["", ""];
+    record.photos = images.slice(0, 2);
+    if (record.modelo === "Hidrante") {
+      const defects = record.defectos.filter(d => DEFECTS_BY_TYPE.armario.includes(d));
+      const notes = importedValue(row.values, headerMap, ["observacionesarmario"], 0);
+      if (truthyExcelValue(row.values[headerMap.tienearmario]) || defects.length || notes || images[2] || images[3]) {
+        record.cabinet = {modelo:"Armario", defectos:defects, observaciones:notes, photos:[images[2] || "",images[3] || ""]};
+        record.defectos = record.defectos.filter(d => !defects.includes(d));
+      }
+    }
+    const hasData = [record.edificio, record.cantidad, record.ubicacion, record.numeroSerie].some((value) => safeText(value).trim());
     if (!hasData) return;
     const key = recordKey(record);
     if (key !== "||" && knownRecords.has(key)) {
@@ -1841,12 +1896,15 @@ function defectFlag(selected, defect) {
   return selected.includes(defect) ? "Sí" : "";
 }
 
-async function downloadExcel() {
+async function downloadExcel(event) {
+  const withCabinets = currentEquipmentType === "hidrante";
+  const options = withCabinets ? [...DEFECTS_BY_TYPE.hidrante, ...DEFECTS_BY_TYPE.armario] : DEFECTS_BY_TYPE.columnaSeca;
+  const rows = event?.currentTarget === $("downloadExcelFromTableBtn") ? filteredRecords() : currentRecords();
   if (!window.ExcelJS) return alert("No se ha cargado el generador de Excel.");
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "Hidrantes";
   workbook.created = new Date();
-  const sheet = workbook.addWorksheet("Hidrantes");
+  const sheet = workbook.addWorksheet(currentEquipmentLabel());
   const columns = [
     ["cliente", "Cliente", 22],
     ["edificio", "Edificio", 20],
@@ -1858,21 +1916,25 @@ async function downloadExcel() {
     ["fechaProximoRetimbrado", "Otro 3", 18],
     ["observaciones", "Observaciones", 34],
     ["defectos", "Defectos encontrados", 42],
-    ...defectOptions.map((defect) => [`defecto_${normalizeHeader(defect)}`, defect.replace(/\.$/, ""), 22]),
+    ...(withCabinets ? [["tieneArmario","Tiene armario",16],["notasArmario","Observaciones armario",34]] : []),
+    ...options.map((defect) => [`defecto_${normalizeHeader(defect)}`, defect.replace(/\.$/, ""), 22]),
     ["foto1", "Foto 1", 22],
     ["foto2", "Foto 2", 22],
+    ...(withCabinets ? [["arm1","Foto armario 1",22],["arm2","Foto armario 2",22]] : []),
     ["visto", "Visto", 10],
   ];
   sheet.columns = columns.map(([key, header, width]) => ({ key, header, width }));
   sheet.getRow(1).font = { bold: true, color: { argb: "FF3A1028" } };
-  sheet.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF9A8D4" } };
+  sheet.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFAB59" } };
   sheet.getRow(1).alignment = { vertical: "middle", horizontal: "center", wrapText: true };
   sheet.getRow(1).height = 30;
 
-  for (const record of filteredRecords()) {
-    const selected = record.defectos || [];
+  for (const record of rows) {
+    const selected = [...record.defectos, ...(record.cabinet?.defectos || [])];
     const rowValues = {
       ...record,
+      tieneArmario: record.cabinet ? "Sí" : "No",
+      notasArmario: record.cabinet?.observaciones || "",
       defectos: selected.join(" / "),
       foto1: record.photos[0] ? "Foto 1" : "",
       foto2: record.photos[1] ? "Foto 2" : "",
@@ -1880,12 +1942,12 @@ async function downloadExcel() {
     };
     for (const defect of defectOptions) rowValues[`defecto_${normalizeHeader(defect)}`] = defectFlag(selected, defect);
     const row = sheet.addRow(rowValues);
-    if (record.photos[0] || record.photos[1]) row.height = 92;
-    [0, 1].forEach((photoIndex) => {
-      const photo = record.photos[photoIndex];
+    const images = [...record.photos, ...(record.cabinet?.photos || [])];
+    if (images.some(Boolean)) row.height = 92;
+    images.forEach((photo, photoIndex) => {
       if (!photo) return;
       const imageId = workbook.addImage({ base64: photo, extension: "jpeg" });
-      const col = columns.length - 3 + photoIndex;
+      const col = columns.findIndex(([key]) => key === "foto1") + photoIndex;
       sheet.addImage(imageId, { tl: { col, row: row.number - 1 }, ext: { width: 120, height: 85 }, editAs: "oneCell" });
     });
   }
@@ -1906,14 +1968,15 @@ async function downloadExcel() {
   const blob = new Blob([await workbook.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `Hidrantes_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  a.download = `${currentEquipmentLabel()}_${new Date().toISOString().slice(0, 10)}.xlsx`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 function bindEvents() {
   $("selectHidranteBtn").addEventListener("click", () => selectEquipmentType("hidrante"));
-  $("selectArmarioBtn").addEventListener("click", () => selectEquipmentType("armario"));
+  $("hasCabinet").onchange = () => $("cabinetFields").classList.toggle("hidden", !$("hasCabinet").checked);
+  $("linkCabinet").onchange = () => fillCabinet(records.find(r => r.id === $("linkCabinet").value));
   $("selectColumnaSecaBtn").addEventListener("click", () => selectEquipmentType("columnaSeca"));
   $("changeTypeBtn").addEventListener("click", () => showView("type"));
   $("openListBtn").addEventListener("click", () => showView("list"));
@@ -1964,7 +2027,7 @@ function bindEvents() {
     renderDefects(selected);
   });
   $("deleteBtn").addEventListener("click", deleteCurrent);
-  [0, 1].forEach((index) => {
+  [0, 1, 2, 3].forEach((index) => {
     $(`photoInput${index + 1}`).addEventListener("change", async (event) => {
       const file = event.target.files?.[0];
       if (!file) return;

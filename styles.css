@@ -104,7 +104,7 @@ h3 { margin: 0 0 14px; font-size: 22px; }
 
 .typeGrid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
   margin-top: 22px;
 }
@@ -455,6 +455,16 @@ th {
 .noPhoto { color: var(--muted); font-weight: 700; }
 
 .formCard { display: grid; gap: 16px; }
+#cabinetFields {
+  display: grid;
+  gap: 16px;
+  padding: 18px 0;
+  border-bottom: 2px solid var(--line);
+}
+#cabinetFields h3 { margin: 0; }
+#cabinetFields select { min-width: 0; }
+#annex, #cabinetFields, #linkLabel { min-width: 0; }
+input[type=checkbox] { accent-color: #b74700; flex-shrink: 0; }
 
 .voiceBlock {
   display: grid;
