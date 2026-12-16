@@ -1,4 +1,4 @@
-const CACHE_NAME = "hidrantes-correctivos-v3";
+const CACHE_NAME = "hidrantes-correctivos-v4";
 const ASSETS = [
   "./",
   "./index.html",

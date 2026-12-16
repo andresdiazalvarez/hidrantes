@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#ff7900" />
     <title>Hidrantes</title>
-    <link rel="manifest" href="manifest.webmanifest?v=hidrantes-correctivos-v3" />
-    <link rel="stylesheet" href="styles.css?v=hidrantes-correctivos-v3" />
+    <link rel="manifest" href="manifest.webmanifest?v=hidrantes-correctivos-v4" />
+    <link rel="stylesheet" href="styles.css?v=hidrantes-correctivos-v4" />
   </head>
   <body>
     <header class="topbar">
@@ -67,7 +67,7 @@
 
         <div class="compactFilters">
           <label>Edificio<input id="filterEdificio" type="search" placeholder="Filtrar edificio" /></label>
-          <label>Número SYCo<input id="filterNumero" type="search" placeholder="Filtrar número" /></label>
+          <label>Número<input id="filterNumero" type="search" placeholder="Equipo o armario" /></label>
           <label>Tipo / otros<input id="filterSerie" type="search" placeholder="Filtrar tipo u otros datos" /></label>
           <label>Ordenar
             <select id="sortOrder">
@@ -321,6 +321,7 @@
             <div id="cabinetFields" class="hidden">
               <h3>Armario del hidrante</h3>
               <label id="linkLabel">Vincular armario anterior<select id="linkCabinet"></select></label>
+              <label>Número de armario<input id="cabinetNumber" type="text" placeholder="Ej. A-023" /></label>
               <div id="cabinetChecks" class="checks"></div>
               <label>Observaciones del armario<textarea id="cabinetNotes" rows="3"></textarea></label>
           <div class="photosBlock">
@@ -363,9 +364,9 @@
       </section>
     </main>
 
-    <script src="exceljs.min.js?v=hidrantes-correctivos-v3"></script>
-    <script src="seed-data.js?v=hidrantes-correctivos-v3"></script>
-    <script src="app.js?v=hidrantes-correctivos-v3"></script>
+    <script src="exceljs.min.js?v=hidrantes-correctivos-v4"></script>
+    <script src="seed-data.js?v=hidrantes-correctivos-v4"></script>
+    <script src="app.js?v=hidrantes-correctivos-v4"></script>
   </body>
 </html>
 

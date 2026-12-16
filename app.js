@@ -250,7 +250,7 @@ function rowToImportedRecord(rowValues, index, headerMap = {}) {
     cliente: importedValue(rowValues, headerMap, ["cliente"], 0),
     edificio: importedValue(rowValues, headerMap, ["edificio"], 0),
     modelo: importedValue(rowValues, headerMap, ["tipoequipo", "tipo", "modelo"], 0),
-    cantidad: importedValue(rowValues, headerMap, ["numero", "numerosyco", "num"], 0),
+    cantidad: importedValue(rowValues, headerMap, ["numerohidrante", "numero", "numerosyco", "num"], 0),
     ubicacion: importedValue(rowValues, headerMap, ["ubicacion"], 0),
     numeroSerie: importedValue(rowValues, headerMap, ["otro1", "noserie", "numeroserie", "serie"], 0),
     fechaFabricacion: importedValue(rowValues, headerMap, ["otro2", "fechaanofabricacion", "fechafabricacion", "fabricacion"], 0),
@@ -406,7 +406,7 @@ function filteredRecords() {
     if (seenFilter === "seen" && !record.visto) return false;
     if (seenFilter === "pending" && record.visto) return false;
     if (filterEdificio && ![record.edificio, record.ubicacion].join(" ").toLowerCase().includes(filterEdificio)) return false;
-    if (filterNumero && !safeText(record.cantidad).toLowerCase().includes(filterNumero)) return false;
+    if (filterNumero && ![record.cantidad, record.cabinet?.cantidad].some(n => safeText(n).toLowerCase().includes(filterNumero))) return false;
     if (filterSerie && ![record.modelo, record.numeroSerie, record.fechaFabricacion, record.fechaProximoRetimbrado].join(" ").toLowerCase().includes(filterSerie)) return false;
     return true;
   });
@@ -432,7 +432,7 @@ function renderTable() {
     tr.innerHTML = `
       <td>${escapeHtml(record.cliente) || "-"}</td>
       <td>${escapeHtml(record.edificio) || "-"}</td>
-      <td>${record.cabinet ? "Hidrante con armario" : record.modelo}</td>
+      <td>${record.cabinet ? "Hidrante con armario " + escapeHtml(record.cabinet.cantidad) : record.modelo}</td>
       <td><strong>${escapeHtml(record.cantidad) || "-"}</strong></td>
       <td>${escapeHtml(record.ubicacion) || "-"}</td>
       <td>${escapeHtml(record.numeroSerie) || "-"}</td>
@@ -545,7 +545,7 @@ function correctivosWordHtml() {
         <tr>
           <td>${wordCell(record.edificio)}</td>
           <td>${wordCell(record.modelo)}</td>
-          <td>${wordCell(record.cantidad)}</td>
+          <td>${wordCell(record.cantidad)}${record.cabinet?.cantidad ? "<br>Armario: " + wordCell(record.cabinet.cantidad) : ""}</td>
           <td>${wordCell(record.ubicacion)}<br>${wordCell(record.observaciones)}${record.cabinet?.observaciones ? "<br>Armario: " + wordCell(record.cabinet.observaciones) : ""}</td>
         </tr>
       `).join("");
@@ -1713,6 +1713,7 @@ function resizePhoto(file) {
 }
 
 function fillCabinet(cabinet) {
+  $("cabinetNumber").value = cabinet?.cantidad ?? "";
   $("cabinetNotes").value = cabinet?.observaciones || "";
   renderDefects(cabinet?.defectos || [], $("cabinetChecks"), "armario");
   setPhotoPreview(2, cabinet?.photos?.[0]);
@@ -1758,6 +1759,7 @@ function collectForm() {
       records.find(r => r.modelo === "Armario" && r.id === $("linkCabinet").value);
     record.cabinet = {
       ...source, modelo: "Armario",
+      cantidad: $("cabinetNumber").value.trim(),
       defectos: Array.from($("cabinetChecks").querySelectorAll("input:checked"), input => input.value),
       observaciones: $("cabinetNotes").value.trim(),
       photos: currentPhotos.slice(2, 4)
@@ -1813,6 +1815,9 @@ function mergeImportedIntoExisting(existing, imported) {
   if (imported.cabinet && !existing.cabinet) {
     existing.cabinet = imported.cabinet;
     changed = true;
+  } else if (imported.cabinet?.cantidad && !existing.cabinet.cantidad) {
+    existing.cabinet.cantidad = imported.cabinet.cantidad;
+    changed = true;
   }
   for (const key of fields) {
     if (!safeText(existing[key]).trim() && safeText(imported[key]).trim()) {
@@ -1863,8 +1868,9 @@ async function importExcelFile(file) {
     if (record.modelo === "Hidrante") {
       const defects = record.defectos.filter(d => DEFECTS_BY_TYPE.armario.includes(d));
       const notes = importedValue(row.values, headerMap, ["observacionesarmario"], 0);
-      if (truthyExcelValue(row.values[headerMap.tienearmario]) || defects.length || notes || images[2] || images[3]) {
-        record.cabinet = {modelo:"Armario", defectos:defects, observaciones:notes, photos:[images[2] || "",images[3] || ""]};
+      const number = importedValue(row.values, headerMap, ["numerodearmario","numeroarmario","noarmario"], 0).trim();
+      if (number || truthyExcelValue(row.values[headerMap.tienearmario]) || defects.length || notes || images[2] || images[3]) {
+        record.cabinet = {modelo:"Armario", cantidad:number, defectos:defects, observaciones:notes, photos:[images[2] || "",images[3] || ""]};
         record.defectos = record.defectos.filter(d => !defects.includes(d));
       }
     }
@@ -1909,14 +1915,15 @@ async function downloadExcel(event) {
     ["cliente", "Cliente", 22],
     ["edificio", "Edificio", 20],
     ["modelo", "Tipo", 16],
-    ["cantidad", "Número", 16],
+    ["cantidad", withCabinets ? "Número hidrante" : "Número", 20],
+    ...(withCabinets ? [["tieneArmario","Tiene armario",16],["numeroArmario","Número armario",20]] : []),
     ["ubicacion", "Ubicación", 34],
     ["numeroSerie", "Otro 1", 18],
     ["fechaFabricacion", "Otro 2", 18],
     ["fechaProximoRetimbrado", "Otro 3", 18],
     ["observaciones", "Observaciones", 34],
     ["defectos", "Defectos encontrados", 42],
-    ...(withCabinets ? [["tieneArmario","Tiene armario",16],["notasArmario","Observaciones armario",34]] : []),
+    ...(withCabinets ? [["notasArmario","Observaciones armario",34]] : []),
     ...options.map((defect) => [`defecto_${normalizeHeader(defect)}`, defect.replace(/\.$/, ""), 22]),
     ["foto1", "Foto 1", 22],
     ["foto2", "Foto 2", 22],
@@ -1934,6 +1941,7 @@ async function downloadExcel(event) {
     const rowValues = {
       ...record,
       tieneArmario: record.cabinet ? "Sí" : "No",
+      numeroArmario: record.cabinet?.cantidad ?? "",
       notasArmario: record.cabinet?.observaciones || "",
       defectos: selected.join(" / "),
       foto1: record.photos[0] ? "Foto 1" : "",
