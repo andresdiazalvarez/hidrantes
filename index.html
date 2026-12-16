@@ -3,24 +3,24 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#ff7900" />
-    <title>Hidrantes</title>
-    <link rel="manifest" href="manifest.webmanifest?v=hidrantes-correctivos-v4" />
-    <link rel="stylesheet" href="styles.css?v=hidrantes-correctivos-v4" />
+    <meta name="theme-color" content="#89f2db" />
+    <title>Hidrantes Online</title><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="hydrant-180.png">
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <header class="topbar">
       <div class="brand">
         <img src="icon.svg" alt="" />
-        <span>Hidrantes</span>
+        <span>Hidrantes Online</span>
       </div>
     </header>
 
-    <main>
+    <main><div id="projectBar" hidden><strong id="projectTitle"></strong> <button id="myProjects" class="back">Mis proyectos</button></div>
       <section id="typeView" class="hero">
         <p class="kicker">CONTROL DE HIDRANTES</p>
-        <h1>Escoge equipo.</h1>
-        <p class="subtitle">Selecciona el tipo de elemento y entra al listado, fotos, importación y correctivos de ese grupo.</p>
+        <h1>Equipos</h1>
+        
         <div class="typeGrid">
           <button id="selectHidranteBtn" class="typeChoice">
             <span>H</span>
@@ -31,6 +31,10 @@
             <strong>Columna seca</strong>
           </button>
         </div>
+    <div hidden class="transfers">
+      <button id="push" class="primary">Enviar a Hidrantes Online</button>
+      <button id="pull" class="secondary">Traer de Hidrantes Online</button>
+    </div>
       </section>
 
       <section id="homeView" class="hero hidden">
@@ -316,7 +320,7 @@
             </div>
           </div>
 
-          <div id="annex">
+          <div id="morePhotos"></div><div id="annex">
             <label class="seenLine"><input id="hasCabinet" type="checkbox">Tiene armario</label>
             <div id="cabinetFields" class="hidden">
               <h3>Armario del hidrante</h3>
@@ -364,9 +368,33 @@
       </section>
     </main>
 
-    <script src="exceljs.min.js?v=hidrantes-correctivos-v4"></script>
-    <script src="seed-data.js?v=hidrantes-correctivos-v4"></script>
-    <script src="app.js?v=hidrantes-correctivos-v4"></script>
-  </body>
+<dialog id="cloud" aria-labelledby="heading">
+    <section>
+    <h3 id="heading"></h3>
+    <form id="login">
+      <label>Correo electrónico<input type="email" required autocomplete="username" id="email"></label>
+      <label>Contraseña<input type="password" required autocomplete="current-password" id="password"></label>
+      <button class="primary">Iniciar sesión</button>
+    </form>
+    <div id="manager" hidden>
+      <label>Proyecto<select id="projects"></select></label>
+      <label id="newName">Nombre del proyecto<input id="projectName" maxlength="120"></label>
+      <label id="strategy">Fichas existentes<select id="policy"><option value="fill">Rellenar solo campos vacíos</option><option value="update">Aplicar correcciones del ordenador</option></select></label>
+      <button id="go" class="primary">Abrir</button>
+      <div id="manage"><button id="projectExcel" class="secondary">Excel con fotos</button>
+      <button id="rename" class="secondary">Renombrar</button>
+      <button id="removeProject" class="danger">Eliminar proyecto</button></div>
+      <button id="reloadProjects" class="secondary">Actualizar lista</button>
+      <button id="logout" class="secondary">Cerrar sesión</button>
+    </div>
+    <button id="quit" class="secondary">Volver</button>
+    </section>
+    <p role="status" id="status"></p>
+    </dialog>
+    <script src="config.js"></script>
+    <script src="exceljs.min.js"></script>
+    <script src="seed-data.js"></script>
+    <script src="app.js"></script>
+  <script src="sync.js"></script></body>
 </html>
 

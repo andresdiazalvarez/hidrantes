@@ -1,31 +1,6 @@
-const CACHE_NAME = "hidrantes-correctivos-v4";
-const ASSETS = [
-  "./",
-  "./index.html",
-  "./styles.css",
-  "./app.js",
-  "./seed-data.js",
-  "./manifest.webmanifest",
-  "./icon.svg",
-  "./exceljs.min.js",
-  "./checklist-template.xlsx"
-];
-
-self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)));
-  self.skipWaiting();
-});
-
-self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((key) => key.startsWith("hidrantes-correctivos-v") && key !== CACHE_NAME).map((key) => caches.delete(key)))
-    )
-  );
-  self.clients.claim();
-});
-
-self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET") return;
-  event.respondWith(caches.open(CACHE_NAME).then(cache => cache.match(event.request, {ignoreSearch:true})).then(cached => cached || fetch(event.request)));
-});
+const prefix="hidrantes-"+self.registration.scope+"-";
+ const version=prefix+"v6";
+ self.oninstall=e=>e.waitUntil(caches.open(version).then(c=>c.addAll(["./","./app.js","./checklist-template.xlsx","./config.js","./exceljs.min.js","./hydrant-180.png","./hydrant-192.png","./hydrant-512.png","./icon.svg","./index.html","./manifest.webmanifest","./seed-data.js","./styles.css","./sync.js"].map(x=>new Request(x,{cache:"reload"})))).then(()=>self.skipWaiting()));
+ self.onactivate=e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith(prefix)&&k!==version).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
+ self.onfetch=e=>{if(e.request.method==="GET"&&e.request.url.startsWith(self.registration.scope))e.respondWith(caches.open(version).then(c=>c.match(e.request,{ignoreSearch:true})).then(r=>r||fetch(e.request)))};
+ 
