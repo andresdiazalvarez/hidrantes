@@ -1,4 +1,4 @@
-const ONLINE=true;
+const ONLINE=false;
 // Use the public browser key, never a secret or service_role key.
 const onlineConfig = {
   url: "https://gamxlfiebpthhjjyflxy.supabase.co",
